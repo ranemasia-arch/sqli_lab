@@ -1,11 +1,20 @@
+import os
 import sqlite3
 from flask import Flask, render_template, request
 
 app = Flask(__name__)
 
-# تهيئة قاعدة البيانات وإضافة مستخدم تجريبي
+# استخدام /tmp لقاعدة البيانات لعدم وجود مشاكل صلاحيات على السيرفر السحابي
+DB_PATH = "/tmp/users.db" if os.path.exists("/tmp") else "users.db"
+
+
+def get_db_connection():
+    return sqlite3.connect(DB_PATH)
+
+
+# تهيئة قاعدة البيانات وإضافة مستخدمين تجريبيين
 def init_db():
-    conn = sqlite3.connect("users.db")
+    conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
@@ -28,6 +37,11 @@ def init_db():
     conn.commit()
     conn.close()
 
+
+# تشغيل التهيئة عند إقلاع التطبيق مع gunicorn أو flask
+init_db()
+
+
 @app.route("/", methods=["GET", "POST"])
 def login():
     message = ""
@@ -38,7 +52,7 @@ def login():
         username = request.form.get("username", "")
         password = request.form.get("password", "")
 
-        conn = sqlite3.connect("users.db")
+        conn = get_db_connection()
         cursor = conn.cursor()
 
         # استعلام غير آمن (دمج مباشر للنصوص) لغرض المختبر التعليمي
@@ -65,7 +79,6 @@ def login():
         user_data=user_data,
     )
 
-import os
 
 if __name__ == "__main__":
     init_db()
